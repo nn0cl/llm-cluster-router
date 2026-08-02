@@ -1,8 +1,8 @@
 # LLM Cluster Router
 
 Route compact LLM task packages across local Ollama, OpenAI-compatible APIs,
-Anthropic Claude, and the local Codex SDK — then write output only inside an
-allowed project root.
+Anthropic Claude, xAI Grok, and the local Codex SDK — then write output only
+inside an allowed project root.
 
 [日本語 README](README.ja.md)
 
@@ -14,7 +14,7 @@ provider per task, keeps costs down, and enforces safe output paths.
 - **Cost control:** route small tasks to free local models; escalate to paid APIs
   only when the task needs deeper reasoning.
 - **Provider portability:** one task package shape and config file across
-  Ollama, OpenAI, Anthropic, and Codex SDK.
+  Ollama, OpenAI, Anthropic, xAI Grok, and Codex SDK.
 - **Agent-ready delivery:** use as a CLI, agent skill, or optional MCP server
   without duplicating routing logic.
 
@@ -73,7 +73,7 @@ Routing design details: `docs/architecture/README.md`. Profile catalog:
 1. Clone this repository.
 2. Copy `references/ollama_cluster_config.sample.json` and adjust hosts/models.
 3. Set provider credentials in the environment (`OPENAI_API_KEY`,
-   `ANTHROPIC_API_KEY`, etc.) when needed.
+   `ANTHROPIC_API_KEY`, `XAI_API_KEY`, etc.) when needed.
 4. Run `status_check`, then `execute_task` with `--allowed-root`.
 
 Install as an agent skill:
@@ -209,14 +209,17 @@ own config file.
 - `sakana`: Sakana Fugu Responses API. Uses model `fugu` by default and
   requires `SAKANA_API_KEY`. Input-token cache usage is provider-managed and
   reported when Fugu returns it.
+- `xai`: xAI Grok Responses API. Requires `XAI_API_KEY`. Uses the OpenAI-compatible
+  Responses payload shape against `https://api.x.ai` and reports prompt-cache
+  usage when xAI returns `input_tokens_details.cached_tokens`.
 - `codex`: local Codex Python SDK. Requires `pip install openai-codex` in the
   environment that runs the router.
 
-Claude, Sakana, and Codex are first-class configuration targets. Add them as
-`provider: "anthropic"`, `provider: "sakana"`, and `provider: "codex"` host entries with their
-available `models`. The sample config also includes optional `task_profiles`
-and `routing_guidance` fields so the calling skill can classify a task before
-choosing the requested model.
+Claude, Sakana, xAI, and Codex are first-class configuration targets. Add them as
+`provider: "anthropic"`, `provider: "sakana"`, `provider: "xai"`, and
+`provider: "codex"` host entries with their available `models`. The sample config
+also includes optional `task_profiles` and `routing_guidance` fields so the
+calling skill can classify a task before choosing the requested model.
 
 The manager resolves profile-based routing from the config's `routing`
 section:
@@ -230,6 +233,7 @@ section:
       "standard": {"provider": "openai", "model": "gpt-5.4"},
       "hard": {"provider": "anthropic", "model": "claude-sonnet-4-5"},
       "fugu": {"provider": "sakana", "model": "fugu"},
+      "grok": {"provider": "xai", "model": "grok-4.5"},
       "agentic": {"provider": "codex", "model": "gpt-5.4"}
     }
   }

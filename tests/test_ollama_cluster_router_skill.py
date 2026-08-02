@@ -522,6 +522,94 @@ class LlmClusterRouterSkillTests(unittest.TestCase):
         self.assertEqual(payload["metadata"]["prompt_cache_policy"], "provider_managed")
         self.assertIn("stable context", payload["input"][0]["content"])
 
+    def test_execute_task_can_route_to_xai_grok_responses_api(self):
+        module = load_manager_module()
+        config = {
+            "hosts": [
+                {
+                    "provider": "xai",
+                    "url": "https://api.x.ai",
+                    "priority": 10,
+                    "label": "xai-grok",
+                    "models": ["grok-4.5"],
+                }
+            ]
+        }
+        http_client = FakeOllamaHttpClient(
+            {},
+            {
+                "https://api.x.ai/v1/responses": {
+                    "id": "resp_xai",
+                    "output_text": "grok generated\n",
+                    "usage": {
+                        "input_tokens": 18,
+                        "output_tokens": 4,
+                        "input_tokens_details": {"cached_tokens": 6},
+                    },
+                }
+            },
+        )
+        task_package = {
+            "model": "grok-4.5",
+            "system_prompt": "Write concise code.",
+            "context": [{"path": "example.py", "content": "pass"}],
+            "instruction": "Write a result.",
+            "options": {"temperature": 0},
+        }
+
+        old_key = os.environ.get("XAI_API_KEY")
+        os.environ["XAI_API_KEY"] = "test-xai-key"
+        try:
+            with tempfile.TemporaryDirectory() as temp_dir:
+                manager = module.OllamaClusterManager(
+                    config, http_client=http_client, allowed_root=temp_dir
+                )
+                result = manager.execute_task(task_package, output_path="grok.txt")
+                output_text = (Path(temp_dir) / "grok.txt").read_text(encoding="utf-8")
+        finally:
+            if old_key is None:
+                os.environ.pop("XAI_API_KEY", None)
+            else:
+                os.environ["XAI_API_KEY"] = old_key
+
+        self.assertEqual(output_text, "grok generated\n")
+        self.assertEqual(result["provider"], "xai")
+        self.assertEqual(result["model"], "grok-4.5")
+        self.assertEqual(result["response_id"], "resp_xai")
+        self.assertEqual(result["prompt_cache"]["cached_tokens"], 6)
+        self.assertEqual(http_client.post_calls[0][0], "https://api.x.ai/v1/responses")
+        self.assertEqual(
+            http_client.post_calls[0][3]["Authorization"], "Bearer test-xai-key"
+        )
+        self.assertEqual(http_client.post_calls[0][1]["model"], "grok-4.5")
+        self.assertEqual(http_client.post_calls[0][1]["input"][0]["role"], "developer")
+
+    def test_xai_status_check_requires_xai_api_key(self):
+        module = load_manager_module()
+        config = {
+            "hosts": [
+                {
+                    "provider": "xai",
+                    "url": "https://api.x.ai",
+                    "models": ["grok-4.5"],
+                }
+            ]
+        }
+        old_key = os.environ.get("XAI_API_KEY")
+        os.environ.pop("XAI_API_KEY", None)
+        try:
+            manager = module.OllamaClusterManager(config, http_client=FakeOllamaHttpClient({}, {}))
+            status = manager.status_check()
+        finally:
+            if old_key is not None:
+                os.environ["XAI_API_KEY"] = old_key
+
+        self.assertFalse(status["hosts"][0]["ok"])
+        self.assertIn(
+            "XAI_API_KEY",
+            status["hosts"][0]["errors"][0]["message"],
+        )
+
     def test_sakana_retries_at_most_configured_three_times_without_fallback(self):
         module = load_manager_module()
         config = {

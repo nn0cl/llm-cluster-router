@@ -1,6 +1,6 @@
 ---
 name: llm-cluster-router
-description: Route AI coding tasks across Ollama hosts, OpenAI API, Anthropic Claude API, or local Codex SDK. Use when Codex should select a configured model provider, send a compact JSON task package, and write generated output directly to an allowed project path without returning full generated content through the cloud-side agent.
+description: Route AI coding tasks across Ollama hosts, OpenAI API, Anthropic Claude API, xAI Grok API, or local Codex SDK. Use when Codex should select a configured model provider, send a compact JSON task package, and write generated output directly to an allowed project path without returning full generated content through the cloud-side agent.
 ---
 
 # LLM Cluster Router
@@ -25,6 +25,8 @@ Use only providers configured by the user in the cluster config.
 - `codex`: local Codex SDK for configured Codex models. Prefer this for
   agentic, multi-step workspace coding tasks when the SDK is available.
 - `openai`: OpenAI-compatible Responses API for configured OpenAI models.
+- `xai`: xAI Grok Responses API for configured Grok models when `XAI_API_KEY`
+  is available.
 
 The manager routes a task package by, in order: a matching `routing_profile`
 or `task_complexity` name found under the config's `routing.profiles` (sends

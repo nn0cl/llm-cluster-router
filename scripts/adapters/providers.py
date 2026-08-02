@@ -295,6 +295,24 @@ def sakana_metadata(response):
     }
 
 
+def xai_metadata(response):
+    usage = response.get("usage", {}) or {}
+    details = usage.get("input_tokens_details", {}) or {}
+    cached_tokens = details.get("cached_tokens")
+    return {
+        "response_id": response.get("id"),
+        "input_tokens": usage.get("input_tokens"),
+        "output_tokens": usage.get("output_tokens"),
+        "prompt_cache": {
+            "policy": "provider_managed",
+            "provider_supported": "input_tokens_details" in usage,
+            "applied": cached_tokens is not None and cached_tokens > 0,
+            "cached_tokens": cached_tokens,
+            "orchestration_cached_tokens": None,
+        },
+    }
+
+
 def _raise_model_not_found(error, model):
     if error.status_code == 404 and error.detail and "not found" in error.detail.lower():
         raise ProviderRequestError(
@@ -380,6 +398,17 @@ def generate_provider_text(provider, host, task_package, http_client, config, co
         if task_package.get("response_schema"):
             validate_response_schema(text, task_package["response_schema"])
         return text, sakana_metadata(response)
+    if provider == "xai":
+        response = http_client.post_json(
+            endpoint_url(host["url"], "/v1/responses"),
+            build_openai_payload(task_package),
+            host.get("timeout_seconds", 30),
+            headers=openai_headers(host),
+        )
+        text = extract_openai_text(response)
+        if task_package.get("response_schema"):
+            validate_response_schema(text, task_package["response_schema"])
+        return text, xai_metadata(response)
     if provider == "codex":
         return (codex_runner or run_codex_sdk)(host, task_package)
     raise RoutingError(f"unsupported provider: {provider}")

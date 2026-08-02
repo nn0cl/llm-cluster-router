@@ -403,7 +403,7 @@ def normalize_config(config):
     normalized_hosts = []
     for index, host in enumerate(hosts):
         provider = host.get("provider", "ollama")
-        if provider not in {"ollama", "openai", "anthropic", "sakana", "codex"}:
+        if provider not in {"ollama", "openai", "anthropic", "sakana", "xai", "codex"}:
             raise ClusterConfigError(f"unsupported provider: {provider}")
         url = host.get("url") or default_provider_url(provider)
         if not url:
@@ -519,6 +519,7 @@ def default_provider_url(provider):
         "openai": "https://api.openai.com",
         "anthropic": "https://api.anthropic.com",
         "sakana": "https://api.sakana.ai",
+        "xai": "https://api.x.ai",
         "codex": "local-codex-sdk",
     }.get(provider)
 
@@ -528,6 +529,7 @@ def default_api_key_env(provider):
         "openai": "OPENAI_API_KEY",
         "anthropic": "ANTHROPIC_API_KEY",
         "sakana": "SAKANA_API_KEY",
+        "xai": "XAI_API_KEY",
     }.get(provider)
 
 
@@ -630,6 +632,10 @@ def unavailable_prompt_cache_metadata():
 
 def sakana_metadata(response):
     return providers.sakana_metadata(response)
+
+
+def xai_metadata(response):
+    return providers.xai_metadata(response)
 
 
 def run_codex_sdk(host, task_package):
