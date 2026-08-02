@@ -47,7 +47,7 @@ def _build_manager(config_path, allowed_root):
 def status_check(
     config_path: Optional[str] = None, allowed_root: Optional[str] = None
 ) -> dict:
-    """Inspect configured Ollama, OpenAI, Anthropic, and Codex providers."""
+    """Inspect configured Ollama, OpenAI, Anthropic, xAI, and Codex providers."""
     return _build_manager(config_path, allowed_root).status_check()
 
 

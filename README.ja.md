@@ -1,8 +1,8 @@
 # LLM Cluster Router
 
-ローカル Ollama、OpenAI 互換 API、Anthropic Claude、ローカル Codex SDK をまたいで
-コンパクトな LLM タスクパッケージをルーティングし、許可されたプロジェクト
-ルート内にだけ出力するエージェント向けツールです。
+ローカル Ollama、OpenAI 互換 API、Anthropic Claude、xAI Grok、ローカル Codex SDK
+をまたいでコンパクトな LLM タスクパッケージをルーティングし、許可された
+プロジェクトルート内にだけ出力するエージェント向けツールです。
 
 [English README](README.md)
 
@@ -14,7 +14,7 @@
 - **コスト管理:** 小さなタスクは無料のローカルモデルへ。深い推論が必要なときだけ
   有料 API へ段階的に上げられる。
 - **プロバイダ横断:** 1 つのタスクパッケージ形式と設定ファイルで Ollama / OpenAI /
-  Anthropic / Codex SDK を扱える。
+  Anthropic / xAI Grok / Codex SDK を扱える。
 - **エージェント連携:** CLI、agent skill、任意の MCP server として同じルーティング
   ロジックを使える。
 
@@ -112,6 +112,7 @@ CLI / skill と同じ設定ファイルと `OllamaClusterManager` を使いま�
 | `openai` | OpenAI Responses API（`OPENAI_API_KEY`） |
 | `anthropic` | Claude Messages API（`ANTHROPIC_API_KEY`） |
 | `sakana` | Sakana Fugu Responses API（`SAKANA_API_KEY`、model `fugu`） |
+| `xai` | xAI Grok Responses API（`XAI_API_KEY`、sample model `grok-4.5`） |
 | `codex` | ローカル Codex SDK（`openai-codex`） |
 
 `routing.profiles` で `routing_profile` または `task_complexity` から実行先を

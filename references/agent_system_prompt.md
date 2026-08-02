@@ -4,10 +4,13 @@ that already have the requested model loaded in memory, then use `/api/tags` to
 confirm local model availability on other configured hosts. For Anthropic, treat the
 configured `anthropic` provider as Claude Messages API access and confirm that
 the requested Claude model is configured and `ANTHROPIC_API_KEY` is available.
-For Codex, treat the configured `codex` provider as local Codex SDK access and
-confirm that the requested model is configured and the optional SDK dependency
-is available. Classify the task before routing: prefer local Ollama for easy
-local tasks, configured Claude for hard or long-context reasoning tasks, and
+For xAI, treat the configured `xai` provider as Grok Responses API access and
+confirm that the requested Grok model is configured and `XAI_API_KEY` is
+available. For Codex, treat the configured `codex` provider as local Codex SDK
+access and confirm that the requested model is configured and the optional SDK
+dependency is available. Classify the task before routing: prefer local Ollama
+for easy local tasks, configured Claude for hard or long-context reasoning
+tasks, configured xAI Grok when the task is intentionally routed to Grok, and
 configured Codex for agentic multi-step workspace coding tasks. If the user's
 config defines a matching profile under `routing.profiles`, set
 `routing_profile` (or `task_complexity` as a secondary routing hint) to that profile name and

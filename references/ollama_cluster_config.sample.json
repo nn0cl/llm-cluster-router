@@ -45,6 +45,15 @@
       "models": ["fugu"]
     },
     {
+      "label": "xai-grok-api",
+      "provider": "xai",
+      "url": "https://api.x.ai",
+      "priority": 3,
+      "timeout_seconds": 60,
+      "api_key_env": "XAI_API_KEY",
+      "models": ["grok-4.5"]
+    },
+    {
       "label": "local-codex-sdk",
       "provider": "codex",
       "url": "local-codex-sdk",
@@ -77,6 +86,10 @@
         "provider": "sakana",
         "model": "fugu"
       },
+      "grok": {
+        "provider": "xai",
+        "model": "grok-4.5"
+      },
       "agentic": {
         "provider": "codex",
         "model": "gpt-5.4"
@@ -95,6 +108,10 @@
     "hard": {
       "preferred_provider": "anthropic",
       "notes": "Prefer configured Claude models for architecture-sensitive, ambiguous, or long-context reasoning tasks. Paid, deep reasoning depth; use only when the task needs it."
+    },
+    "grok": {
+      "preferred_provider": "xai",
+      "notes": "Prefer configured xAI Grok models for ordinary to hard coding and reasoning when Grok is the chosen paid API. Paid; relative cost and depth depend on the selected Grok model."
     },
     "agentic": {
       "preferred_provider": "codex",
