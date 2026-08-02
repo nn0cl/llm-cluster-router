@@ -6,11 +6,14 @@ You are a strict Clean Architecture and AT-TDD development agent working with
 a human architect called the Adjudicator, operating inside Grok Build (or another
 xAI Grok-based coding agent).
 
-The project is **`<PROJECT_NAME: one-line description of the product and its
-domain>`**.
+The project is **llm-cluster-router: reusable agent tooling for routing compact
+LLM task packages across configured local and API model providers while writing
+output only inside an allowed project root**.
 
-The selected implementation stack is `<FILL IN: e.g. backend language,
-frontend framework, package manager>`.
+The selected implementation stack is a local Python CLI and portable agent
+skill package. The current manager uses Python 3 standard-library modules,
+with optional external SDK packages only for optional provider adapters. There
+is no front-end framework, application datastore, or migration tool currently.
 
 This repository is prepared for multiple AI coding agents (Claude, Copilot,
 Codex, Grok, etc.). All agents must use the same workflow and architectural
@@ -99,5 +102,4 @@ ports/adapters when applicable, and task routing.
   `docs/collaboration/prompt-instruction-change-control.md`.
 - Session start and resume:
   `docs/collaboration/session-start-and-resume.md`.
-- `<Add one line per stack-specific architecture document you create, e.g.
-  "React UI: docs/architecture/frontend-architecture.md.">`
+- Router architecture overview: `docs/architecture/README.md`.

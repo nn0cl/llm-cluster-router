@@ -68,20 +68,19 @@ Forbidden dependencies:
 
 ## External Resources Must Be Ports
 
-Represent these as ports before using concrete implementations. Replace this
-list with the project's actual external dependencies (see `AGENTS.md` and
-`CLAUDE.md` for the same list kept in sync):
+Represent these as ports before using concrete implementations. Keep this list
+in sync with `AGENTS.md` and `CLAUDE.md`:
 
-- `<External data source A>`.
-- `<External data source B>`.
-- `<Primary datastore>`.
-- `<Secondary datastore, if any>`.
-- Settings storage and validation.
-- Secret storage.
+- Router configuration JSON files and `OLLAMA_CLUSTER_HOSTS` environment input.
+- Output file writes under the caller-provided allowed root.
+- Settings storage and validation for provider configuration.
+- Secret storage and environment access for provider credentials.
 - Dependency policy checks.
-- `<Optional local runtime services, e.g. Docker-hosted DB>`.
-- `<External API / third-party service>`.
-- `<LLM or agent provider>`.
+- Optional local runtime services such as LAN or localhost Ollama hosts.
+- External provider APIs such as OpenAI-compatible Responses API endpoints and
+  Anthropic Messages API endpoints.
+- Optional local Codex SDK provider.
+- LLM or agent provider selection and execution.
 
 ## Anti-Hallucination Rules
 
