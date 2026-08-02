@@ -38,7 +38,8 @@ When handing off or stopping before completion, use
 `docs/templates/agent-handoff.md`, stating current phase, completed
 artifacts, next safe action, blockers, files changed, and verification
 status. When asking the Adjudicator for approval, use the review points from
-`docs/templates/adjudicator-review.md`.
+`docs/templates/referee-review.md` (this repository uses the Referee template
+name; Adjudicator and Referee are the same human architect role).
 
 Generated source code must minimize human cognitive load. Prefer clear
 responsibility boundaries, small functions, straightforward names, and
