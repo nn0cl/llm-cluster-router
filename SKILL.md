@@ -8,6 +8,17 @@ description: Route AI coding tasks across Ollama hosts, OpenAI API, Anthropic Cl
 Use this skill when a task should run through a configured LLM provider,
 especially for code generation that can be written directly to the workspace.
 
+**Status:** under active development (pre-stable). Behavior, config, providers,
+and install paths can change without a long deprecation window. Pin a commit
+if you need a fixed surface.
+
+**Install / uninstall:** see repository `README.md` (English) or `README.ja.md`
+(Japanese). Skill wiring uses `scripts/setup_skill.sh` or
+`scripts/install_skill.py`; there is no global uninstall — remove the skill
+directory under your agent’s skills path (and any MCP `.venv` / client config
+you added). Developing this repository with in-repo agent rules is not the
+same as installing this skill package into another tool’s skills directory.
+
 For MCP-only clients that cannot read this skill package, run
 `scripts/mcp_server.py` instead; it exposes the same `status_check` and
 `execute_task` actions as MCP tools over the same underlying manager. See
@@ -62,6 +73,8 @@ read by the manager itself.
 
 ## Resources
 
+- `README.md` / `README.ja.md`: project status, installation, and uninstallation.
+- `scripts/setup_skill.sh` / `scripts/install_skill.py`: skill install wiring.
 - `scripts/ollama_cluster_manager.py`: standard-library manager and CLI.
 - `references/ollama_cluster_config.sample.json`: portable multi-provider config.
 - `references/agent_tool_schema.json`: JSON Schema for agent tool calls.

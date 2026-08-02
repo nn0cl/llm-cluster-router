@@ -17,10 +17,11 @@ usage() {
   cat <<'EOF'
 Usage: setup_skill.sh [options]
 
-Wires up the llm-cluster-router skill package (this directory) so an
-agent CLI can discover and use it. The package stays a single portable
-artifact under skills/llm-cluster-router/; this script only creates
-symlinks (or copies) pointing at it.
+Wires up the llm-cluster-router skill package (this repository root) so an
+agent CLI can discover and use it. The package stays in this clone
+(SKILL.md, scripts/, references/); this script only creates symlinks (or
+copies) under another skills directory. See README.md Installation /
+Uninstallation.
 
 Targets (repeatable, at least one required):
   --claude-user              ~/.claude/skills/llm-cluster-router
