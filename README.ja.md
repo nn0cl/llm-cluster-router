@@ -9,6 +9,18 @@
 **一言で:** タスクごとに最適なモデル実行先を選び、コストを抑えつつ、安全な
 出力パスを強制する薄いルーティング層。
 
+## プロジェクトの状態
+
+**このリポジトリは開発中（pre-stable）です。**
+
+- 設定形式、プロバイダ ID、skill 配置、CLI フラグ、ドキュメントは、長い非推奨
+  期間なしに破壊的に変わり得ます。
+- サンプルのモデル名や host URL は例であり、本番既定ではありません。
+- `main` は統合ブランチです。固定した表面が必要ならコミットを pin するか
+  リリースアーカイブを使い、まだ SemVer 安定を前提にしないでください。
+- 評価、ローカルツール、エージェント実験向けです。本番利用は自己責任で pin・
+  テスト・運用レビューを行ってください。
+
 ## なぜ使うか
 
 - **コスト管理:** 小さなタスクは無料のローカルモデルへ。深い推論が必要なときだけ
@@ -37,6 +49,10 @@ python3 scripts/ollama_cluster_manager.py execute_task \
   --output-path generated/demo-output.txt
 ```
 
+開発時の調査には `--debug` を付けられます（安全な構造化イベントを stderr へ。
+プロンプト本文・資格情報は出しません）。詳細は [English README](README.md)
+の 30-second demo と安全性の節を参照してください。
+
 ## できること
 
 - コンパクトな JSON **タスクパッケージ**（system prompt、context、instruction、
@@ -59,18 +75,180 @@ python3 scripts/ollama_cluster_manager.py execute_task \
 
 ## クイックスタート
 
-1. リポジトリを clone する。
+1. リポジトリを clone する（[前提条件](#前提条件) を参照）。
 2. `references/ollama_cluster_config.sample.json` をコピーし、host / model を調整する。
-3. 必要なら環境変数に API キーを設定する（`OPENAI_API_KEY`、`ANTHROPIC_API_KEY` など）。
+3. 必要なら環境変数に API キーを設定する（`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、
+   `XAI_API_KEY` など）。
 4. `status_check` のあと `--allowed-root` 付きで `execute_task` を実行する。
 
-agent skill としてインストール:
+任意の skill / MCP 配線は [インストール](#インストール)、削除は
+[アンインストール](#アンインストール) を参照してください。
+
+## 前提条件
+
+| 必要なもの | 用途 |
+| --- | --- |
+| Git | リポジトリの clone |
+| `PATH` 上の Python 3 | CLI、skill 用スクリプト、MCP venv 起動 |
+| POSIX shell（`bash`） | `scripts/setup_skill.sh`、MCP 補助スクリプト |
+| ネットワーク到達性 | 有料 API やリモート Ollama |
+| Docker + Compose | MCP Option B のみ（ローカル Python なし） |
+| `pip install openai-codex` | 任意の `codex` プロバイダのみ |
+
+コア CLI は Python 標準ライブラリのみです。日常の CLI 利用に
+`requirements.txt` は不要です。
+
+## インストール
+
+### 配信面（1 つ以上を選択）
+
+| 面 | 得られるもの | 使う場面 |
+| --- | --- | --- |
+| **clone からの CLI** | その場で `scripts/ollama_cluster_manager.py` | 直接実行、CI、手作業 |
+| **Agent skill** | Claude Code / Codex / 任意 skills から検出 | skill パッケージを読むエージェント |
+| **MCP server** | MCP stdio 上の `status_check` / `execute_task` | MCP 専用クライアント |
+
+これらは加算的です。skill を入れても CLI は置き換わりません。MCP も skill を
+置き換えません。*この*リポジトリを Cursor / Grok / Claude で開発するときの
+in-repo ルール（`AGENTS.md`、`.cursor/rules`、`.grok/rules`）は、他エージェントの
+skills ディレクトリへ portable skill を入れる操作とは別物です。
+
+### CLI（clone のみ）
 
 ```sh
-python3 scripts/install_skill.py
-# または
-scripts/setup_skill.sh --help
+git clone https://github.com/nn0cl/llm-cluster-router.git
+cd llm-cluster-router
+cp references/ollama_cluster_config.sample.json my-config.json
+# my-config.json を編集。有料プロバイダ利用時は環境変数に API キーを設定
+python3 scripts/ollama_cluster_manager.py status_check --config my-config.json
 ```
+
+任意: ローカル `codex` プロバイダだけ（ルーターと同じ環境に）:
+
+```sh
+pip install openai-codex
+```
+
+### Agent skill
+
+`scripts/setup_skill.sh` は **このリポジトリ** を agent の skills ディレクトリへ
+配線します。skill 本体はリポジトリルート（`SKILL.md`、`scripts/`、`references/`）
+のままです。インストールは別パスへの symlink またはコピーだけを作ります。
+
+```sh
+# Claude Code（ユーザ全体） -> ~/.claude/skills/llm-cluster-router
+scripts/setup_skill.sh --claude-user
+
+# Claude Code（1 プロジェクト） -> <project>/.claude/skills/llm-cluster-router
+scripts/setup_skill.sh --claude-project /path/to/project
+
+# Codex（常にコピー。--mode は効かない）
+scripts/setup_skill.sh --codex
+# 同等:
+python3 scripts/install_skill.py
+# コピー先を変える場合:
+python3 scripts/install_skill.py --destination /path/to/skills
+
+# 任意の skills ディレクトリ -> <dir>/llm-cluster-router
+scripts/setup_skill.sh --target ~/.some-tool/skills
+
+# symlink ではなくスナップショット（Claude / --target のみ）:
+scripts/setup_skill.sh --claude-user --mode copy
+```
+
+注意:
+
+- Claude と `--target` の既定 `--mode` は `symlink` です。clone の場所を動かさない
+  でください。移動・削除すると skill は壊れ、再インストールが必要です。
+- `--mode` が効くのは `--claude-user` / `--claude-project` / `--target` のみです。
+  **Codex は常にコピー**します（Codex は skills ツリーを独立して読むため）。
+- 宛先が既に存在し、このリポジトリへの正しい symlink でない場合、スクリプトは
+  上書きしません。先にアンインストールしてから再インストールしてください。
+- オプション一覧: `scripts/setup_skill.sh --help`。
+
+### MCP server（任意）
+
+MCP しか話せないクライアント向けです。起動とクライアント `command` の詳細は
+[English README の MCP Server](README.md#mcp-server-optional) を参照してください。
+
+```sh
+# Option A: <repo>/.venv（初回に作成）
+scripts/run_mcp_server.sh
+
+# Option B: コンテナ（ローカル Python 不要）
+docker compose run --rm -T mcp-server
+```
+
+### 何がどこに作られるか
+
+| 対象 | 成果物 | 典型パス | 作成元 |
+| --- | --- | --- | --- |
+| Claude skill | symlink またはディレクトリ `llm-cluster-router` | `~/.claude/skills/` または `<project>/.claude/skills/` | `setup_skill.sh` |
+| Codex skill | skill ツリーのコピー | `~/.codex/skills/llm-cluster-router` または `$CODEX_HOME/skills/...` | `setup_skill.sh --codex` / `install_skill.py` |
+| カスタム skill | symlink またはディレクトリ | `<target>/llm-cluster-router` | `setup_skill.sh --target` |
+| MCP venv | 仮想環境 | `<repo>/.venv/` | `run_mcp_server.sh` / `setup_mcp_venv.sh` |
+| MCP Docker | Compose ビルドのイメージ（と一時コンテナ） | Docker ローカル | `docker compose ...` |
+
+インストールスクリプトは **API キーや設定ファイルを書きません。** 資格情報は
+環境変数（または自分のファイル）に置きます。サンプル設定が home に自動コピー
+されることもありません。
+
+## アンインストール
+
+自分が追加した配信経路だけを外します。CLI を clone して使っただけなら、
+用が済み次第 clone を削除すれば足ります。
+
+推奨順: skill → MCP 周辺 → クライアント設定 → 秘密情報・手元ファイル →
+リポジトリディレクトリ。
+
+### 1. Agent skill
+
+```sh
+# Claude ユーザ全体（symlink でも copy でも）
+rm -rf ~/.claude/skills/llm-cluster-router
+
+# Claude プロジェクトローカル
+rm -rf /path/to/project/.claude/skills/llm-cluster-router
+
+# Codex 既定先（CODEX_HOME や --destination を使った場合は合わせる）
+rm -rf "${CODEX_HOME:-$HOME/.codex}/skills/llm-cluster-router"
+
+# --target で入れた場合
+rm -rf /path/to/skills-dir/llm-cluster-router
+```
+
+- symlink インストール: `rm` はリンクだけを外し、clone は残ります。
+- copy / Codex: `rm -rf` はコピーしたツリーだけを消し、clone は消しません。
+
+### 2. MCP 周辺
+
+```sh
+# リポジトリルートで: Option A の venv
+rm -rf .venv
+
+# 手動でシステム広域に pip した場合（requirements-mcp.txt 相当）:
+pip uninstall mcp
+
+# リポジトリルートで: Option B の Compose 後
+docker compose down --rmi local --remove-orphans
+# 必要なら残ったイメージを確認して削除:
+# docker image ls | grep -i llm-cluster-router
+# docker image rm <image-id>
+```
+
+あわせて、MCP クライアント設定から `scripts/run_mcp_server.sh` や
+`docker compose run ... mcp-server` への参照を削除してください。
+`run --rm` で起動したコンテナは終了時に消えますが、イメージは残ることがあります。
+
+### 3. 設定・秘密情報・リポジトリ本体
+
+- 不要なプロバイダ資格情報を環境から外す（`OPENAI_API_KEY`、
+  `ANTHROPIC_API_KEY`、`XAI_API_KEY`、`SAKANA_API_KEY`、独自の `api_key_env` 名）。
+- 手元の設定コピーや allowed root 配下の生成物が不要なら削除する。
+- skill / MCP を外したあと、必要ならリポジトリディレクトリを `rm -rf` する。
+
+**グローバルな uninstall スクリプトはありません。** 他プロジェクトの skill や
+無関係な Docker イメージを巻き込まないよう、パス単位で消す設計です。
 
 ## 構成
 

@@ -9,6 +9,18 @@ inside an allowed project root.
 **In one line:** a thin routing layer for agents that picks the right model
 provider per task, keeps costs down, and enforces safe output paths.
 
+## Project status
+
+**This repository is under active development (pre-stable).**
+
+- Expect breaking changes in config shape, provider IDs, skill layout, CLI
+  flags, and docs without a long deprecation window.
+- Sample model names and host URLs are examples, not production defaults.
+- `main` is the integration branch. Prefer a pinned commit or release archive
+  if you need a fixed surface; do not assume SemVer stability yet.
+- Suitable for evaluation, local tooling, and agent experiments. Use in
+  production only with your own pins, tests, and operational review.
+
 ## Why use this
 
 - **Cost control:** route small tasks to free local models; escalate to paid APIs
@@ -70,19 +82,186 @@ Routing design details: `docs/architecture/README.md`. Profile catalog:
 
 ## Quick start
 
-1. Clone this repository.
+1. Clone this repository (see [Prerequisites](#prerequisites)).
 2. Copy `references/ollama_cluster_config.sample.json` and adjust hosts/models.
 3. Set provider credentials in the environment (`OPENAI_API_KEY`,
    `ANTHROPIC_API_KEY`, `XAI_API_KEY`, etc.) when needed.
 4. Run `status_check`, then `execute_task` with `--allowed-root`.
 
-Install as an agent skill:
+Optional skill or MCP wiring: [Installation](#installation). Removal:
+[Uninstallation](#uninstallation).
+
+## Prerequisites
+
+| Need | Required for |
+| --- | --- |
+| Git | Cloning the repository |
+| Python 3 on `PATH` | CLI, skill packaging scripts, MCP venv launch |
+| POSIX shell (`bash`) | `scripts/setup_skill.sh`, MCP helper scripts |
+| Network reachability | Paid API providers and remote Ollama hosts |
+| Docker + Compose | MCP Option B only (no local Python) |
+| `pip install openai-codex` | Optional `codex` provider only |
+
+The core router CLI uses the Python standard library only. There is no
+`requirements.txt` for day-to-day CLI use.
+
+## Installation
+
+### Delivery surfaces (choose one or more)
+
+| Surface | What you get | When to use |
+| --- | --- | --- |
+| **CLI from clone** | Run `scripts/ollama_cluster_manager.py` in-place | Direct scripts, CI, manual ops |
+| **Agent skill** | Skill discovered by Claude Code / Codex / custom skill dirs | Agents that load skill packages |
+| **MCP server** | `status_check` / `execute_task` over MCP stdio | MCP-only clients (e.g. desktop hosts) |
+
+These are additive. Installing a skill does not replace the CLI. MCP does not
+replace the skill. Developing *this* repository with Cursor / Grok / Claude
+uses in-repo rules (`AGENTS.md`, `.cursor/rules`, `.grok/rules`); that is not
+the same as installing the portable skill into another agent’s skills
+directory.
+
+### CLI (clone only)
 
 ```sh
-python3 scripts/install_skill.py
-# or
-scripts/setup_skill.sh --help
+git clone https://github.com/nn0cl/llm-cluster-router.git
+cd llm-cluster-router
+cp references/ollama_cluster_config.sample.json my-config.json
+# edit my-config.json; set API keys in the environment when needed
+python3 scripts/ollama_cluster_manager.py status_check --config my-config.json
 ```
+
+Optional: local `codex` provider only (same environment that runs the router):
+
+```sh
+pip install openai-codex
+```
+
+### Agent skill
+
+`scripts/setup_skill.sh` wires **this repository** into an agent skills
+directory. The skill package remains the repo root (`SKILL.md`, `scripts/`,
+`references/`); install only creates a symlink or a copy under another path.
+
+```sh
+# Claude Code (user-wide) -> ~/.claude/skills/llm-cluster-router
+scripts/setup_skill.sh --claude-user
+
+# Claude Code (one project) -> <project>/.claude/skills/llm-cluster-router
+scripts/setup_skill.sh --claude-project /path/to/project
+
+# Codex (always copies; --mode does not apply)
+scripts/setup_skill.sh --codex
+# equivalent:
+python3 scripts/install_skill.py
+# optional custom destination:
+python3 scripts/install_skill.py --destination /path/to/skills
+
+# Custom skills directory -> <dir>/llm-cluster-router
+scripts/setup_skill.sh --target ~/.some-tool/skills
+
+# Snapshot instead of symlink (Claude / --target only):
+scripts/setup_skill.sh --claude-user --mode copy
+```
+
+Notes:
+
+- Default `--mode` is `symlink` for Claude and `--target`. The clone path must
+  stay put; moving or deleting the repo breaks the skill until you reinstall.
+- `--mode` applies only to `--claude-user`, `--claude-project`, and `--target`.
+  **Codex always copies** (Codex reads its skills tree independently of this
+  repo).
+- If the destination already exists and is not the correct symlink to this
+  repo, the script refuses to overwrite. Uninstall the old path first, then
+  install again.
+- Full options: `scripts/setup_skill.sh --help`.
+
+### MCP server (optional)
+
+Use when the client only speaks MCP. Launch details and client `command`
+examples: [MCP Server (optional)](#mcp-server-optional).
+
+```sh
+# Option A: local venv at <repo>/.venv (created on first run)
+scripts/run_mcp_server.sh
+
+# Option B: container (no local Python)
+docker compose run --rm -T mcp-server
+```
+
+### What gets created where
+
+| Target | Artifact | Typical path | Created by |
+| --- | --- | --- | --- |
+| Claude skill | Symlink or directory `llm-cluster-router` | `~/.claude/skills/` or `<project>/.claude/skills/` | `setup_skill.sh` |
+| Codex skill | Full copy of the skill tree | `~/.codex/skills/llm-cluster-router` or `$CODEX_HOME/skills/...` | `setup_skill.sh --codex` / `install_skill.py` |
+| Custom skill | Symlink or directory | `<target>/llm-cluster-router` | `setup_skill.sh --target` |
+| MCP venv | Virtualenv | `<repo>/.venv/` | `run_mcp_server.sh` / `setup_mcp_venv.sh` |
+| MCP Docker | Compose-built image (and ephemeral containers) | Docker local store | `docker compose ...` |
+
+Install scripts do **not** write API keys or your config files. Credentials stay
+in the environment (or your own files). Sample config is never auto-copied into
+home directories.
+
+## Uninstallation
+
+Remove only the delivery wiring you added. If you only cloned and ran the CLI,
+delete the clone when finished.
+
+Recommended order: skill → MCP helpers → client config → secrets/local files →
+repository directory.
+
+### 1. Agent skill
+
+```sh
+# Claude user-wide (symlink or copy)
+rm -rf ~/.claude/skills/llm-cluster-router
+
+# Claude project-local
+rm -rf /path/to/project/.claude/skills/llm-cluster-router
+
+# Codex default destination (adjust if you set CODEX_HOME or --destination)
+rm -rf "${CODEX_HOME:-$HOME/.codex}/skills/llm-cluster-router"
+
+# Custom --target install
+rm -rf /path/to/skills-dir/llm-cluster-router
+```
+
+- Symlink install: `rm` removes the link only; the repository clone remains.
+- Copy / Codex install: `rm -rf` removes the copied tree only, not the clone.
+
+### 2. MCP helpers
+
+```sh
+# From the repository root: venv created for Option A
+rm -rf .venv
+
+# If you used the manual system-wide alternative (pip install -r requirements-mcp.txt):
+pip uninstall mcp
+
+# From the repository root after Compose builds/runs (Option B)
+docker compose down --rmi local --remove-orphans
+# Optional: remove a leftover image if Compose named it for this project, e.g.
+# docker image ls | grep -i llm-cluster-router
+# docker image rm <image-id>
+```
+
+Also delete MCP client entries that pointed at `scripts/run_mcp_server.sh` or
+`docker compose run ... mcp-server`. Containers started with `run --rm` are
+already removed on exit; the image may remain until you remove it.
+
+### 3. Config, secrets, and the repository
+
+- Unset provider credentials you no longer need (`OPENAI_API_KEY`,
+  `ANTHROPIC_API_KEY`, `XAI_API_KEY`, `SAKANA_API_KEY`, and any custom
+  `api_key_env` names).
+- Delete local config copies and generated output under your allowed root if
+  you no longer want them.
+- After skill/MCP cleanup, remove the clone with `rm -rf` on the repository
+  directory if desired.
+
+There is **no global uninstall script**. Cleanup is path-based so other
+projects’ skills and unrelated Docker images are not touched.
 
 ## Contents
 
@@ -121,7 +300,8 @@ For MCP-only clients (for example Claude Desktop, or any MCP host that does
 not read agent skill packages), run the router as an MCP server instead of
 installing the skill. This is additive: it does not replace the skill/CLI
 path, and both read the same config file and call the same
-`OllamaClusterManager`.
+`OllamaClusterManager`. Install/uninstall overview:
+[Installation](#installation) · [Uninstallation](#uninstallation).
 
 The server exposes two tools over stdio, `status_check` and `execute_task`,
 with the same arguments and result shape as the CLI actions of the same name
